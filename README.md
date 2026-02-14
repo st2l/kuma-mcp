@@ -1,79 +1,48 @@
-# kuma-mcp
+# KUMA MCP Server
 
-MCP server to access KUMA private API over HTTP/2.
+This is tools for getting your AI agent into Kaspersky Unified Monitoring and Analysis System (or smth like this).
 
-## Setup
 
-1) Create a venv and install dependencies:
+## How to install
 
-```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-```
+1) Clone repo via `git`
+2) Create venv in repo folder with ur preferred tool (mine is `uv`)
+3) install all reqiurements from `reqiurements.txt`
+4) Add configuration to your agent (see below)
 
-2) Export required environment variables:
+### Agent configuration
 
-```bash
-export KUMA_URL="https://10.15.100.22:7220"
-export KUMA_XSRF_TOKEN="<xsrf-token>"
-export KUMA_COOKIE="XSRF-TOKEN=<xsrf-token>; kuma_m_sid=<session>"
-```
+Here I write for u - lazy guys - how to configure this fuck into your CLI client
 
-Optional env vars:
+#### GATHER YOUR CREDENTIALS FROM KUMA
 
-- `KUMA_INSECURE=1` to skip TLS verification (self-signed).
-- `KUMA_TRUST_ENV=1` to allow proxy env vars (default: disabled).
-- `KUMA_ORIGIN` and `KUMA_REFERER` to match browser headers if needed.
+- U go into ur kuma page
+- Openening Netowork tab from ur Devtools
+- Logging in and going into Events tab
+- Look in network for response with `events` word at the end (i rly dont remeber what exactly tbh)
+- Get the raw togglers for headers and Cookies
+- Get from there two veriables `XSRF-TOKEN` and on the next to this parameter line u will find Cookies with `XSRF-TOKEN=...; kuma_m_sid=...`
+- Save this values for your agent
 
-3) Run the server:
+##### Codex MCP configuration
 
-```bash
-python server.py
-```
+Here is simple example of configuration for mcp for `codex` agent:
 
-## MCP tools
-
-- `kuma_get_clusters()`
-- `kuma_assets_search(query)`
-- `kuma_events_query(sql, period_from, period_to, cluster_id, relative)`
-- `kuma_request(method, path, params, json_body)`
-- `kuma_sql_asset_ids(asset_ids)`
-- `kuma_sql_ip_list(ips)`
-- `kuma_sql_raw_match(regex)`
-- `kuma_events_by_asset_ids(asset_ids, period_from, period_to, cluster_id, limit, order_desc)`
-- `kuma_events_by_ips(ips, period_from, period_to, cluster_id, limit, order_desc)`
-- `kuma_events_process_create_linux(device_ip, period_from, period_to, cluster_id, limit)`
-- `kuma_events_file_change(device_ip, period_from, period_to, cluster_id, limit)`
-- `kuma_tasks_download_assets_all_tenants()`
-
-## Codex MCP config example
-
-Add something like this to your MCP server config (path depends on your Codex setup):
-
-```json
-{
-  "mcpServers": {
-    "kuma": {
-      "command": "python",
-      "args": ["/home/st2l/Documents/ctf/polygon/Team-9/kuma-mcp/server.py"],
-      "env": {
-        "KUMA_URL": "https://10.15.100.22:7220",
-        "KUMA_XSRF_TOKEN": "<xsrf-token>",
-        "KUMA_COOKIE": "XSRF-TOKEN=<xsrf-token>; kuma_m_sid=<session>",
-        "KUMA_INSECURE": "1",
-        "KUMA_TRUST_ENV": "0"
-      }
-    }
-  }
+```toml
+[mcp_servers.kuma]
+command = "<PATH TO YOUR GIT FOLDER>/.venv/bin/python"
+args = ["<PATH TO YOUR GIT FOLDER>/server.py"]
+env = {
+  KUMA_URL = "https://<API ADDRESS FOR YOUR KUMA INSTANSE>:7220",
+  KUMA_XSRF_TOKEN = "<xsrf-token>",
+  KUMA_COOKIE = "XSRF-TOKEN=<different-xsrf-token>; kuma_m_sid=<session>",
+  KUMA_INSECURE = "1",  # Added to allow do insecure http requests (when no trust in cert)
+  KUMA_TRUST_ENV = "0", # If set to 0 - disables ALL ENV VARIABLES. Handy if u use them for proxing connection in terminal
 }
 ```
 
-## What you need to provide
+> After this setup `codex` will be able to:
+> - Launch SQL requests to Events tables
+> - See all assets for your infrastructure
+> - See alerts that was flagged in KUMA instanse
 
-- Base URL: `KUMA_URL`
-- Auth: `KUMA_XSRF_TOKEN` and `KUMA_COOKIE` (XSRF + session cookie)
-- TLS policy: `KUMA_INSECURE=1` if self-signed
-- Proxy policy: `KUMA_TRUST_ENV=0` to force no proxy (recommended)
-
-If access fails, ensure the cookies/tokens are current and match the active KUMA session.
